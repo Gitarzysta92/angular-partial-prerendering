@@ -14,6 +14,9 @@ const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
 const indexHtml = join(serverDistFolder, 'index.server.html');
 const index2Html = join(process.cwd(), 'src/index2.html');
+const baseIndexHtml = join(process.cwd(), 'src/index.html');
+const headTemplate = join(process.cwd(), 'src/head.tmp');
+const contentTemplate = join(process.cwd(), 'src/content.tmp');
 
 const app = express();
 const commonEngine = new CommonEngine();
@@ -34,12 +37,76 @@ app.use(express.static(browserDistFolder, {
 // Cache for the pre-rendered fragments
 let indexFragmentCache: string | null = null;
 let index2FragmentCache: string | null = null;
+let templateFragmentCache: string | null = null;
+
+// Cache for template files read at startup
+let headContentCache: string | null = null;
+let contentDataCache: string | null = null;
 
 // Performance tracking
 let performanceStats = {
   index: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 },
-  index2: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 }
+  index2: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 },
+  template: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 }
 };
+
+// Performance measurement utilities
+interface PerformanceResult {
+  renderTime: number;
+  averageTime: number;
+  count: number;
+}
+
+function startPerformanceMeasurement(): bigint {
+  return process.hrtime.bigint();
+}
+
+function endPerformanceMeasurement(startTime: bigint): number {
+  const endTime = process.hrtime.bigint();
+  return Number(endTime - startTime) / 1000000; // Convert to milliseconds
+}
+
+function updatePerformanceStats(endpoint: 'index' | 'index2' | 'template', renderTime: number): void {
+  const stats = performanceStats[endpoint];
+  stats.count++;
+  stats.totalTime += renderTime;
+  stats.minTime = Math.min(stats.minTime, renderTime);
+  stats.maxTime = Math.max(stats.maxTime, renderTime);
+}
+
+function getPerformanceResult(endpoint: 'index' | 'index2' | 'template', renderTime: number): PerformanceResult {
+  const stats = performanceStats[endpoint];
+  return {
+    renderTime,
+    averageTime: stats.totalTime / stats.count,
+    count: stats.count
+  };
+}
+
+function logPerformance(endpoint: string, renderTime: number, averageTime: number): void {
+  console.log(`🚀 ${endpoint} render time: ${renderTime.toFixed(2)}ms (avg: ${averageTime.toFixed(2)}ms)`);
+}
+
+// Initialize template files at startup
+async function initializeTemplateFiles(): Promise<void> {
+  try {
+    console.log('📁 Reading template files at startup...');
+    const [headContent, contentData] = await Promise.all([
+      readFile(headTemplate, 'utf-8'),
+      readFile(contentTemplate, 'utf-8')
+    ]);
+    
+    headContentCache = headContent;
+    contentDataCache = contentData;
+    
+    console.log(`✅ Template files loaded successfully:`);
+    console.log(`   - head.tmp: ${headContent.length} characters`);
+    console.log(`   - content.tmp: ${contentData.length} characters`);
+  } catch (err) {
+    console.error('❌ Error loading template files:', err);
+    throw err;
+  }
+}
 
 // Performance stats endpoint
 app.get('/api/stats', (req, res) => {
@@ -51,6 +118,10 @@ app.get('/api/stats', (req, res) => {
     index2: {
       ...performanceStats.index2,
       averageTime: performanceStats.index2.count > 0 ? performanceStats.index2.totalTime / performanceStats.index2.count : 0
+    },
+    template: {
+      ...performanceStats.template,
+      averageTime: performanceStats.template.count > 0 ? performanceStats.template.totalTime / performanceStats.template.count : 0
     }
   });
 });
@@ -59,9 +130,13 @@ app.get('/api/stats', (req, res) => {
 app.post('/api/clear-cache', (req, res) => {
   indexFragmentCache = null;
   index2FragmentCache = null;
+  templateFragmentCache = null;
+  // Note: Template file caches (headContentCache, contentDataCache) are not cleared
+  // as they are read at startup and should remain constant
   performanceStats = {
     index: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 },
-    index2: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 }
+    index2: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 },
+    template: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 }
   };
   res.json({ message: 'Cache cleared and stats reset successfully' });
 });
@@ -76,11 +151,8 @@ app.get('/test', (req, res) => {
 // Route for index2.html - moved before default route
 app.get('/index2', async (req, res, next) => {
   console.log('🎯 Index2 route hit!');
-  console.log('Index2 file path:', index2Html);
-  console.log('Request URL:', req.url);
-  console.log('Request path:', req.path);
   const { protocol, originalUrl, baseUrl, headers } = req;
-  const startTime = process.hrtime.bigint();
+  const startTime = startPerformanceMeasurement();
 
   try {
     let composedHtml: string;
@@ -91,9 +163,7 @@ app.get('/index2', async (req, res, next) => {
       composedHtml = index2FragmentCache;
     } else {
       console.log('Rendering and caching index2 fragment');
-      console.log('Reading file from:', index2Html);
       const htmlContent = await readFile(index2Html, 'utf-8');
-      console.log('File read successfully, length:', htmlContent.length);
       
       composedHtml = await renderApplication((context) => bootstrapApplication(FragmentComponent, {
         providers: [provideHttpClient(withFetch())]
@@ -105,30 +175,21 @@ app.get('/index2', async (req, res, next) => {
       index2FragmentCache = composedHtml;
     }
 
-    const html = await commonEngine.render({
+    const finalHtml = await commonEngine.render({
       bootstrap,
       document: composedHtml,
-      url: `${protocol}://${headers.host}${originalUrl}`,
+      url: `${protocol}://${headers.host}/`,
       publicPath: browserDistFolder,
       providers: [{ provide: APP_BASE_HREF, useValue: baseUrl }],
     });
     
-    // Log performance
-    const endTime = process.hrtime.bigint();
-    const renderTime = Number(endTime - startTime) / 1000000; // Convert to milliseconds
+    // Calculate and update performance metrics
+    const renderTime = endPerformanceMeasurement(startTime);
+    updatePerformanceStats('index2', renderTime);
+    const result = getPerformanceResult('index2', renderTime);
+    logPerformance('Index2', renderTime, result.averageTime);
     
-    performanceStats.index2.count++;
-    performanceStats.index2.totalTime += renderTime;
-    performanceStats.index2.minTime = Math.min(performanceStats.index2.minTime, renderTime);
-    performanceStats.index2.maxTime = Math.max(performanceStats.index2.maxTime, renderTime);
-    
-    console.log(`🚀 Index2 render time: ${renderTime.toFixed(2)}ms (avg: ${(performanceStats.index2.totalTime / performanceStats.index2.count).toFixed(2)}ms)`);
-    
-    res.json({ 
-      renderTime: renderTime,
-      averageTime: performanceStats.index2.totalTime / performanceStats.index2.count,
-      count: performanceStats.index2.count
-    });
+    res.send(finalHtml);
   } catch (err) {
     console.error('Error in index2 route:', err);
     next(err);
@@ -139,7 +200,7 @@ app.get('/index2', async (req, res, next) => {
 app.get('/index1231', async (req, res, next) => {
   console.log(`🎯 Default route hit for: ${req.path}`);
   const { protocol, originalUrl, baseUrl, headers } = req;
-  const startTime = process.hrtime.bigint();
+  const startTime = startPerformanceMeasurement();
 
   try {
     let composedHtml: string;
@@ -162,31 +223,85 @@ app.get('/index1231', async (req, res, next) => {
       indexFragmentCache = composedHtml;
     }
 
-    const html = await commonEngine.render({
+    const finalHtml = await commonEngine.render({
       bootstrap,
       document: composedHtml,
-      url: `${protocol}://${headers.host}${originalUrl}`,
+      url: `${protocol}://${headers.host}/`,
       publicPath: browserDistFolder,
       providers: [{ provide: APP_BASE_HREF, useValue: baseUrl }],
     });
     
-    // Log performance
-    const endTime = process.hrtime.bigint();
-    const renderTime = Number(endTime - startTime) / 1000000; // Convert to milliseconds
+    // Calculate and update performance metrics
+    const renderTime = endPerformanceMeasurement(startTime);
+    updatePerformanceStats('index', renderTime);
+    const result = getPerformanceResult('index', renderTime);
+    logPerformance('Index', renderTime, result.averageTime);
     
-    performanceStats.index.count++;
-    performanceStats.index.totalTime += renderTime;
-    performanceStats.index.minTime = Math.min(performanceStats.index.minTime, renderTime);
-    performanceStats.index.maxTime = Math.max(performanceStats.index.maxTime, renderTime);
-    
-    console.log(`🚀 Index render time: ${renderTime.toFixed(2)}ms (avg: ${(performanceStats.index.totalTime / performanceStats.index.count).toFixed(2)}ms)`);
-    
-    res.json({ 
-      renderTime: renderTime,
-      averageTime: performanceStats.index.totalTime / performanceStats.index.count,
-      count: performanceStats.index.count
-    });
+    res.send(finalHtml);
   } catch (err) {
+    next(err);
+  }
+});
+
+// Template route that combines index.html with head.tmp and content.tmp
+app.get('/template', async (req, res, next) => {
+  console.log('🎯 Template route hit!');
+  const { protocol, originalUrl, baseUrl, headers } = req;
+  const startTime = startPerformanceMeasurement();
+
+  try {
+    let composedHtml: string;
+    
+    // Check if fragment is cached
+    if (templateFragmentCache) {
+      console.log('Using cached template fragment');
+      composedHtml = templateFragmentCache;
+    } else {
+      console.log('Rendering and caching template fragment');
+      
+      // Read base HTML template
+      const baseHtml = await readFile(baseIndexHtml, 'utf-8');
+      
+      // Render the Angular application first
+      composedHtml = await renderApplication((context) => bootstrapApplication(FragmentComponent, {
+        providers: [provideHttpClient(withFetch())]
+      }, context), {
+        document: baseHtml,
+      });
+      
+      // Cache the rendered fragment
+      templateFragmentCache = composedHtml;
+    }
+
+    // Render with Angular SSR engine using root URL to avoid routing conflicts
+    const renderedHtml = await commonEngine.render({
+      bootstrap,
+      document: composedHtml,
+      url: `${protocol}://${headers.host}/`,
+      publicPath: browserDistFolder,
+      providers: [{ provide: APP_BASE_HREF, useValue: baseUrl }],
+    });
+
+    // Use cached template files (read at startup)
+    if (!headContentCache || !contentDataCache) {
+      throw new Error('Template files not initialized at startup');
+    }
+    
+    // Merge templates into the final rendered HTML
+    const finalHtml = renderedHtml
+      .replace('<head>', `<head>\n${headContentCache}`)
+      .replace(/<!--content-here-->/s, contentDataCache);
+    
+    // Calculate and update performance metrics
+    const renderTime = endPerformanceMeasurement(startTime);
+    updatePerformanceStats('template', renderTime);
+    const result = getPerformanceResult('template', renderTime);
+    logPerformance('Template', renderTime, result.averageTime);
+    
+    // Return the final merged HTML
+    res.send(finalHtml);
+  } catch (err) {
+    console.error('Error in template route:', err);
     next(err);
   }
 });
@@ -194,13 +309,21 @@ app.get('/index1231', async (req, res, next) => {
 
 if (isMainModule(import.meta.url)) {
   const port = process.env['PORT'] || 4000;
-  app.listen(port, () => {
-    console.log(`Node Express server listening on http://localhost:${port}`);
-    console.log(`📊 Performance measurement enabled:`);
-    console.log(`  GET / - index.html (with performance logging)`);
-    console.log(`  GET /index2 - index2.html (with performance logging)`);
-    console.log(`  GET /api/stats - View performance statistics`);
-    console.log(`  POST /api/clear-cache - Clear cache and reset stats`);
+  
+  // Initialize template files at startup
+  initializeTemplateFiles().then(() => {
+    app.listen(port, () => {
+      console.log(`Node Express server listening on http://localhost:${port}`);
+      console.log(`📊 Performance measurement enabled:`);
+      console.log(`  GET /index1231 - index.html (with performance logging)`);
+      console.log(`  GET /index2 - index2.html (with performance logging)`);
+      console.log(`  GET /template - index.html + head.tmp + content.tmp (with performance logging)`);
+      console.log(`  GET /api/stats - View performance statistics`);
+      console.log(`  POST /api/clear-cache - Clear cache and reset stats`);
+    });
+  }).catch((err) => {
+    console.error('❌ Failed to initialize server:', err);
+    process.exit(1);
   });
 }
 
