@@ -23,7 +23,7 @@ const contentTemplate = join(process.cwd(), 'src/content.tmp');
 const app = express();
 const commonEngine = new CommonEngine();
 
-// Serve static files FIRST (before any other routes)
+// Serve static files FIRST (before any other routes) - Angular build artifacts and assets
 app.use('/polyfills.js', express.static(join(browserDistFolder, 'polyfills.js')));
 app.use('/main.js', express.static(join(browserDistFolder, 'main.js')));
 app.use('/styles.css', express.static(join(browserDistFolder, 'styles.css')));
@@ -36,7 +36,7 @@ app.use(express.static(browserDistFolder, {
   index: false
 }));
 
-// Cache for the pre-rendered fragments
+// Cache for the pre-rendered Angular fragments (one per route)
 let indexFragmentCache: string | null = null;
 let index2FragmentCache: string | null = null;
 let templateFragmentCache: string | null = null;
@@ -47,7 +47,7 @@ let template3FragmentCache: string | null = null;
 let headContentCache: string | null = null;
 let contentDataCache: string | null = null;
 
-// Performance tracking
+// Performance tracking for all routes (index, index2, template)
 let performanceStats = {
   index: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 },
   index2: { count: 0, totalTime: 0, minTime: Infinity, maxTime: 0 },
@@ -130,11 +130,13 @@ app.get('/api/stats', (req, res) => {
   });
 });
 
-// Optional: Cache invalidation endpoint
+// Cache invalidation endpoint - clears fragment caches and resets performance stats
 app.post('/api/clear-cache', (req, res) => {
   indexFragmentCache = null;
   index2FragmentCache = null;
   templateFragmentCache = null;
+  template2FragmentCache = null;
+  template3FragmentCache = null;
   // Note: Template file caches (headContentCache, contentDataCache) are not cleared
   // as they are read at startup and should remain constant
   performanceStats = {
@@ -152,7 +154,7 @@ app.get('/test', (req, res) => {
   res.json({ message: 'Test route working!' });
 });
 
-// Route for index2.html - moved before default route
+// Route for /index2 - renders index2.html with Angular SSR
 app.get('/index2', async (req, res, next) => {
   console.log('🎯 Index2 route hit!');
   const { protocol, originalUrl, baseUrl, headers } = req;
@@ -200,7 +202,7 @@ app.get('/index2', async (req, res, next) => {
   }
 });
 
-// Default route for index.html
+// Route for /index1231 - renders index.server.html with Angular SSR
 app.get('/index1231', async (req, res, next) => {
   console.log(`🎯 Default route hit for: ${req.path}`);
   const { protocol, originalUrl, baseUrl, headers } = req;
@@ -247,7 +249,7 @@ app.get('/index1231', async (req, res, next) => {
   }
 });
 
-// Template route that combines index.html with head.tmp and content.tmp
+// Route for /template - combines index.html with head.tmp and content.tmp templates
 app.get('/template', async (req, res, next) => {
   console.log('🎯 Template route hit!');
   const { protocol, originalUrl, baseUrl, headers } = req;
@@ -313,7 +315,7 @@ app.get('/template', async (req, res, next) => {
 
 
 
-// Template route that combines index.html with head.tmp and content.tmp
+// Route for /template2 - renders FragmentComponent and combines with index3.html template and head injection
 app.get('/template2', async (req, res, next) => {
   console.log('🎯 Template route hit!');
   const { protocol, originalUrl, baseUrl, headers } = req;
@@ -376,7 +378,7 @@ app.get('/template2', async (req, res, next) => {
 
 
 
-// Template route that combines index.html with head.tmp and content.tmp
+// Route for /template3 - renders FragmentComponent and combines with index4.html template (no head injection)
 app.get('/template3', async (req, res, next) => {
   console.log('🎯 Template route hit!');
   const { protocol, originalUrl, baseUrl, headers } = req;
@@ -446,10 +448,13 @@ if (isMainModule(import.meta.url)) {
   initializeTemplateFiles().then(() => {
     app.listen(port, () => {
       console.log(`Node Express server listening on http://localhost:${port}`);
-      console.log(`📊 Performance measurement enabled:`);
-      console.log(`  GET /index1231 - index.html (with performance logging)`);
-      console.log(`  GET /index2 - index2.html (with performance logging)`);
-      console.log(`  GET /template - index.html + head.tmp + content.tmp (with performance logging)`);
+      console.log(`📊 Available routes with performance measurement:`);
+      console.log(`  GET /index1231 - index.server.html with Angular SSR`);
+      console.log(`  GET /index2 - index2.html with Angular SSR`);
+      console.log(`  GET /template - index.html + head.tmp + content.tmp templates`);
+      console.log(`  GET /template2 - FragmentComponent + index3.html template`);
+      console.log(`  GET /template3 - FragmentComponent + index4.html template (no head injection)`);
+      console.log(`  GET /test - Test route`);
       console.log(`  GET /api/stats - View performance statistics`);
       console.log(`  POST /api/clear-cache - Clear cache and reset stats`);
     });
