@@ -10,7 +10,13 @@
     "dev:ssr": "npm run build:ssr:dev && npm run serve:ssr:dev",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "serve:ssr:angular-ssr-app": "node dist/angular-ssr-app/server/server.mjs"
+    "serve:ssr:angular-ssr-app": "node dist/angular-ssr-app/server/server.mjs",
+    "performance": "node performance-client.js",
+    "perf": "npm run performance",
+    "perf:quick": "node -e \"process.env.TOTAL_REQUESTS='100'; require('./performance-client.js')\"",
+    "perf:full": "npm run performance",
+    "perf:build": "npm run build && npm run serve:ssr:dev & sleep 3 && npm run perf:quick && pkill -f 'node.*server'",
+    "perf:dev": "npm run build && npm run serve:ssr:dev & sleep 3 && npm run perf && pkill -f 'node.*server'"
   },
   "private": true,
   "dependencies": {
