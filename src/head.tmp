@@ -1,0 +1,89 @@
+<base href="/" />
+<meta charset="utf-8" />
+<title>RTV EURO AGD - SKLEP INTERNETOWY</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link
+  rel="icon"
+  type="image/x-icon"
+  href="/static-assets/favicon.b4d3.ico"
+/>
+<link
+  rel="apple-touch-icon"
+  sizes="180x180"
+  href="static-assets/icons/apple-touch-icon.png?v=3"
+/>
+<meta name="theme-color" content="#1976d2" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta
+  name="apple-mobile-web-app-status-bar-style"
+  content="black-translucent"
+/>
+<meta
+  name="google-site-verification"
+  content="ExBikmwe-Jiszlcc5-rTf72RO4nAS1G22UAvrkQUVVg"
+/>
+<meta
+  name="google-site-verification"
+  content="D-odgjFWJJnPcQDcAjXwFMvqFFQE-A0ix9eTPyzYS5g"
+/>
+<meta
+  name="google-site-verification"
+  content="ev8w-ZOPHcR3Qxeo8wUUxwVaYFPB4JTyNwpTdL_sxSo"
+/>
+<meta name="msvalidate.01" content="E3DFB86A02E616BDE7075B6E6B9F1F1E" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+
+<link rel="preconnect" href="https://uibcdn.com" crossorigin="" />
+<link rel="preconnect" href="https://cdn.cookielaw.org" crossorigin="" />
+<link rel="preconnect" href="https://f00.esfr.pl" crossorigin="" />
+<link rel="preconnect" href="https://uibcdn.com" crossorigin="" />
+<link rel="preconnect" href="https://cdn.cookielaw.org" crossorigin="" />
+<link rel="preconnect" href="https://f00.esfr.pl" crossorigin="" />
+
+<!-- verification tags -->
+<meta
+  name="google-site-verification"
+  content="ExBikmwe-Jiszlcc5-rTf72RO4nAS1G22UAvrkQUVVg"
+/>
+<meta
+  name="google-site-verification"
+  content="D-odgjFWJJnPcQDcAjXwFMvqFFQE-A0ix9eTPyzYS5g"
+/>
+<meta
+  name="google-site-verification"
+  content="ev8w-ZOPHcR3Qxeo8wUUxwVaYFPB4JTyNwpTdL_sxSo"
+/>
+<meta name="msvalidate.01" content="E3DFB86A02E616BDE7075B6E6B9F1F1E" />
+<meta name="theme-color" content="#1976d2" />
+<script type="application/ld+json" id="online-store-schema">
+  {
+    "@context": "https://schema.org/",
+    "@type": "OnlineStore",
+    "name": "RTV Euro AGD",
+    "logo": "https://www.euro.com.pl/static-assets/logo-v3.svg",
+    "url": "https://www.euro.com.pl",
+    "sameAs": [
+      "https://www.facebook.com/rtveuroagd",
+      "https://www.youtube.com/user/rtveuroagd",
+      "https://x.com/europromocje",
+      "https://www.instagram.com/rtveuroagd"
+    ],
+    "contactPoint": {
+      "contactType": "Customer Service",
+      "telephone": "+48855855855"
+    },
+    "hasMerchantReturnPolicy": {
+      "@type": "MerchantReturnPolicy",
+      "returnPolicyCountry": "PL",
+      "applicableCountry": "PL",
+      "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+      "merchantReturnDays": 14,
+      "refundType": "fullRefund",
+      "returnMethod": "https://schema.org/ReturnByMail",
+      "returnFees": "https://schema.org/FreeReturn"
+    }
+  }
+</script>
