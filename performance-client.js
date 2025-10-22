@@ -26,6 +26,20 @@ const stats = {
     minTime: Infinity,
     maxTime: 0,
     errors: 0
+  },
+  '/template2': {
+    times: [],
+    totalTime: 0,
+    minTime: Infinity,
+    maxTime: 0,
+    errors: 0
+  },
+   '/template3': {
+    times: [],
+    totalTime: 0,
+    minTime: Infinity,
+    maxTime: 0,
+    errors: 0
   }
 };
 
@@ -150,24 +164,36 @@ async function runPerformanceTest() {
   
   // Test /index1231 endpoint
   console.log('📊 Testing /index1231 endpoint...');
-  for (let i = 0; i < totalBatches; i++) {
-    await processBatch('/index1231', i, totalBatches);
-  }
+  // for (let i = 0; i < totalBatches; i++) {
+  //   await processBatch('/index1231', i, totalBatches);
+  // }
   
   console.log('');
   
   // Test /index2 endpoint
   console.log('📊 Testing /index2 endpoint...');
-  for (let i = 0; i < totalBatches; i++) {
-    await processBatch('/index2', i, totalBatches);
-  }
+  // for (let i = 0; i < totalBatches; i++) {
+  //   await processBatch('/index2', i, totalBatches);
+  // }
   
   console.log('');
   
   // Test /template endpoint
   console.log('📊 Testing /template endpoint...');
+  // for (let i = 0; i < totalBatches; i++) {
+  //   await processBatch('/template', i, totalBatches);
+  // }
+
+  // Test /template2 endpoint
+  console.log('📊 Testing /template2 endpoint...');
   for (let i = 0; i < totalBatches; i++) {
-    await processBatch('/template', i, totalBatches);
+    await processBatch('/template2', i, totalBatches);
+  }
+
+    // Test /template3 endpoint
+  console.log('📊 Testing /template3 endpoint...');
+  for (let i = 0; i < totalBatches; i++) {
+    await processBatch('/template3', i, totalBatches);
   }
   
   const totalTime = Date.now() - startTime;
@@ -178,7 +204,7 @@ async function runPerformanceTest() {
   console.log('='.repeat(60));
   
   // Display results for all endpoints
-  ['/index1231', '/index2', '/template'].forEach(endpoint => {
+  ['/index1231', '/index2', '/template', '/template2','/template3'].forEach(endpoint => {
     const endpointStats = calculateStats(endpoint);
     const endpointName = endpoint;
     

@@ -15,6 +15,8 @@ const browserDistFolder = resolve(serverDistFolder, '../browser');
 const indexHtml = join(serverDistFolder, 'index.server.html');
 const index2Html = join(process.cwd(), 'src/index2.html');
 const baseIndexHtml = join(process.cwd(), 'src/index.html');
+const baseIndex2Html = join(process.cwd(), 'src/index3.html');
+const baseIndex3Html = join(process.cwd(), 'src/index4.html');
 const headTemplate = join(process.cwd(), 'src/head.tmp');
 const contentTemplate = join(process.cwd(), 'src/content.tmp');
 
@@ -38,6 +40,8 @@ app.use(express.static(browserDistFolder, {
 let indexFragmentCache: string | null = null;
 let index2FragmentCache: string | null = null;
 let templateFragmentCache: string | null = null;
+let template2FragmentCache: string | null = null;
+let template3FragmentCache: string | null = null;
 
 // Cache for template files read at startup
 let headContentCache: string | null = null;
@@ -305,6 +309,134 @@ app.get('/template', async (req, res, next) => {
     next(err);
   }
 });
+
+
+
+
+// Template route that combines index.html with head.tmp and content.tmp
+app.get('/template2', async (req, res, next) => {
+  console.log('🎯 Template route hit!');
+  const { protocol, originalUrl, baseUrl, headers } = req;
+  const startTime = startPerformanceMeasurement();
+
+  try {
+    let composedHtml: string;
+    
+    // Check if fragment is cached
+    if (template2FragmentCache) {
+      console.log('Using cached template fragment');
+      composedHtml = template2FragmentCache;
+    } else {
+      console.log('Rendering and caching template fragment');
+      
+      
+      // Render the Angular application first
+      composedHtml = await renderApplication((context) => bootstrapApplication(FragmentComponent, {
+        providers: [provideHttpClient(withFetch())]
+      }, context), {   document: '<app-fragment></app-fragment>' });
+      
+      // Cache the rendered fragment
+      template2FragmentCache = composedHtml;
+    }
+
+    // Render with Angular SSR engine using root URL to avoid routing conflicts
+    const renderedHtml = await commonEngine.render({
+      bootstrap,
+      document: await readFile(baseIndex2Html, 'utf-8'),
+      url: `${protocol}://${headers.host}/`,
+      publicPath: browserDistFolder,
+      providers: [{ provide: APP_BASE_HREF, useValue: baseUrl }],
+    });
+
+    // Use cached template files (read at startup)
+    if (!headContentCache || !contentDataCache) {
+      throw new Error('Template files not initialized at startup');
+    }
+    
+    // Merge templates into the final rendered HTML
+    const finalHtml = renderedHtml
+      .replace('<head>', `<head>\n${headContentCache}`)
+      .replace(/<!--content-here-->/s, composedHtml);
+    
+    // Calculate and update performance metrics
+    const renderTime = endPerformanceMeasurement(startTime);
+    updatePerformanceStats('template', renderTime);
+    const result = getPerformanceResult('template', renderTime);
+    logPerformance('Template', renderTime, result.averageTime);
+    
+    // Return the final merged HTML
+    res.send(finalHtml);
+  } catch (err) {
+    console.error('Error in template route:', err);
+    next(err);
+  }
+});
+
+
+
+
+
+// Template route that combines index.html with head.tmp and content.tmp
+app.get('/template3', async (req, res, next) => {
+  console.log('🎯 Template route hit!');
+  const { protocol, originalUrl, baseUrl, headers } = req;
+  const startTime = startPerformanceMeasurement();
+
+  try {
+    let composedHtml: string;
+    
+    // Check if fragment is cached
+    if (template3FragmentCache) {
+      console.log('Using cached template fragment');
+      composedHtml = template3FragmentCache;
+    } else {
+      console.log('Rendering and caching template fragment');
+      
+      
+      // Render the Angular application first
+      composedHtml = await renderApplication((context) => bootstrapApplication(FragmentComponent, {
+        providers: [provideHttpClient(withFetch())]
+      }, context), {   document: '<app-fragment></app-fragment>' });
+      
+      // Cache the rendered fragment
+      template3FragmentCache = composedHtml;
+    }
+
+    // Render with Angular SSR engine using root URL to avoid routing conflicts
+    const renderedHtml = await commonEngine.render({
+      bootstrap,
+      document: await readFile(baseIndex3Html, 'utf-8'),
+      url: `${protocol}://${headers.host}/`,
+      publicPath: browserDistFolder,
+      providers: [{ provide: APP_BASE_HREF, useValue: baseUrl }],
+    });
+
+    // Use cached template files (read at startup)
+    if (!headContentCache || !contentDataCache) {
+      throw new Error('Template files not initialized at startup');
+    }
+    
+    // Merge templates into the final rendered HTML
+    const finalHtml = renderedHtml
+      .replace(/<!--content-here-->/s, composedHtml);
+    
+    // Calculate and update performance metrics
+    const renderTime = endPerformanceMeasurement(startTime);
+    updatePerformanceStats('template', renderTime);
+    const result = getPerformanceResult('template', renderTime);
+    logPerformance('Template', renderTime, result.averageTime);
+    
+    // Return the final merged HTML
+    res.send(finalHtml);
+  } catch (err) {
+    console.error('Error in template route:', err);
+    next(err);
+  }
+});
+
+
+
+
 
 
 if (isMainModule(import.meta.url)) {
