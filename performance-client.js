@@ -1,8 +1,8 @@
 const http = require('http');
 
-const BASE_URL = 'http://localhost:4000';
-const TOTAL_REQUESTS = 10000;
-const BATCH_SIZE = 100; // Process in batches to avoid overwhelming the server
+const BASE_URL = process.env.BASE_URL || 'http://localhost:4000';
+const TOTAL_REQUESTS = parseInt(process.env.TOTAL_REQUESTS) || 10000;
+const BATCH_SIZE = parseInt(process.env.BATCH_SIZE) || 100; // Process in batches to avoid overwhelming the server
 
 // Statistics tracking
 const stats = {
@@ -14,6 +14,13 @@ const stats = {
     errors: 0
   },
   '/index2': {
+    times: [],
+    totalTime: 0,
+    minTime: Infinity,
+    maxTime: 0,
+    errors: 0
+  },
+  '/template': {
     times: [],
     totalTime: 0,
     minTime: Infinity,
@@ -37,17 +44,18 @@ function makeRequest(path) {
         const endTime = Date.now();
         const clientTime = endTime - startTime;
         
-        try {
-          const response = JSON.parse(data);
-          resolve({
-            clientTime,
-            serverTime: response.renderTime,
-            serverAverage: response.averageTime,
-            count: response.count
-          });
-        } catch (err) {
-          reject(new Error(`Failed to parse JSON response: ${err.message}`));
-        }
+        // All endpoints now return HTML content
+        // We'll use client time as a proxy for performance since we can't get server metrics
+        const isHtml = data.trim().startsWith('<!DOCTYPE html') || data.trim().startsWith('<html');
+        resolve({
+          clientTime,
+          serverTime: clientTime, // Use client time as server time proxy
+          serverAverage: clientTime,
+          count: 1,
+          isHtmlResponse: true,
+          contentLength: data.length,
+          isValidHtml: isHtml
+        });
       });
     });
     
@@ -154,6 +162,14 @@ async function runPerformanceTest() {
     await processBatch('/index2', i, totalBatches);
   }
   
+  console.log('');
+  
+  // Test /template endpoint
+  console.log('📊 Testing /template endpoint...');
+  for (let i = 0; i < totalBatches; i++) {
+    await processBatch('/template', i, totalBatches);
+  }
+  
   const totalTime = Date.now() - startTime;
   
   console.log('');
@@ -161,8 +177,8 @@ async function runPerformanceTest() {
   console.log('📊 PERFORMANCE TEST RESULTS');
   console.log('='.repeat(60));
   
-  // Display results for both endpoints
-  ['/index1231', '/index2'].forEach(endpoint => {
+  // Display results for all endpoints
+  ['/index1231', '/index2', '/template'].forEach(endpoint => {
     const endpointStats = calculateStats(endpoint);
     const endpointName = endpoint;
     
@@ -175,10 +191,11 @@ async function runPerformanceTest() {
     console.log(`   99th Percentile: ${endpointStats.p99.toFixed(2)}ms`);
     console.log(`   Total Requests: ${endpointStats.totalRequests}`);
     console.log(`   Success Rate: ${endpointStats.successRate.toFixed(2)}%`);
+    console.log(`   Note: Using client-side timing (HTML response)`);
   });
   
   console.log(`\n⏱️  Total Test Duration: ${(totalTime / 1000).toFixed(2)}s`);
-  console.log(`📈 Requests per second: ${((TOTAL_REQUESTS * 2) / (totalTime / 1000)).toFixed(2)}`);
+  console.log(`📈 Requests per second: ${((TOTAL_REQUESTS * 3) / (totalTime / 1000)).toFixed(2)}`);
   
   console.log('\n✅ Performance test completed!');
 }
